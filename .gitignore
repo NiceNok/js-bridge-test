@@ -79,3 +79,6 @@ InitTestScene*.unity*
 # OS
 .DS_Store
 Thumbs.db
+
+# Local test build output
+test-host/Build/
