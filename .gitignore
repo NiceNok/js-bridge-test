@@ -82,3 +82,4 @@ Thumbs.db
 
 # Local test build output
 test-host/Build/
+test-host/unity.html

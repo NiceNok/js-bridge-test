@@ -75,7 +75,6 @@
       border-bottom: 1px solid #1e1e2a;
     }
 
-    /* ── Controls ── */
     #controls {
       padding: 14px 16px;
       border-bottom: 1px solid #1e1e2a;
@@ -114,7 +113,6 @@
     #btn-declined { background: #7a2a2a; color: #fff; }
     #btn-clear    { background: #2a2a3a; color: #aaa; flex: 0 0 auto; padding: 8px 14px; }
 
-    /* ── Event log ── */
     #log-wrap {
       flex: 1;
       overflow-y: auto;
@@ -130,7 +128,6 @@
     .log-time { color: #445; margin-right: 6px; }
     .log-dir-out { color: #5599ff; }
     .log-dir-in  { color: #44cc77; }
-    .log-dir-sys { color: #887744; }
     .log-event { color: #cc99ff; }
     .log-payload {
       margin-top: 3px;
@@ -154,7 +151,7 @@
 </header>
 
 <div id="frame-wrap">
-  <iframe id="unity-frame" src="./Build/index.html" allow="autoplay"></iframe>
+  <iframe id="unity-frame" src="./unity.html" allow="autoplay"></iframe>
   <div id="frame-status">loading…</div>
 </div>
 
@@ -163,7 +160,7 @@
 
   <div id="controls">
     <div class="field">
-      <label>event type (sent back to Unity)</label>
+      <label>event type</label>
       <input id="inp-event" value="honeytoon:payment:approved" />
     </div>
     <div class="field">
@@ -186,37 +183,31 @@
 </div>
 
 <script>
-  const frame   = document.getElementById('unity-frame');
-  const status  = document.getElementById('frame-status');
-  const logWrap = document.getElementById('log-wrap');
-  const emptyHint = document.getElementById('empty-hint');
+  const frame     = document.getElementById('unity-frame');
+  const status    = document.getElementById('frame-status');
+  const logWrap   = document.getElementById('log-wrap');
 
-  // ── iframe load state ──────────────────────────────────────────────────
   frame.addEventListener('load', () => {
     status.textContent = 'iframe loaded — waiting for Unity runtime…';
     status.style.color = '#88aaff';
   });
 
-  // ── Log helpers ────────────────────────────────────────────────────────
   function ts() {
     const d = new Date();
-    return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+    return [d.getHours(), d.getMinutes(), d.getSeconds()]
+      .map(n => String(n).padStart(2,'0')).join(':');
   }
 
   function log(dirClass, dirLabel, eventName, payload) {
-    if (emptyHint) emptyHint.remove();
-
+    document.getElementById('empty-hint')?.remove();
     const entry = document.createElement('div');
     entry.className = 'log-entry';
-
     const payloadStr = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-
     entry.innerHTML =
       `<div><span class="log-time">${ts()}</span>` +
       `<span class="${dirClass}">${dirLabel}</span> ` +
       `<span class="log-event">${eventName}</span></div>` +
       `<div class="log-payload">${payloadStr}</div>`;
-
     logWrap.appendChild(entry);
     logWrap.scrollTop = logWrap.scrollHeight;
   }
@@ -225,43 +216,18 @@
     logWrap.innerHTML = '<div class="empty-log" id="empty-hint">waiting for events…</div>';
   }
 
-  // ── Receive from Unity (iframe postMessage) ────────────────────────────
-  window.addEventListener('message', (e) => {
-    // Accept messages only from our iframe
-    if (e.source !== frame.contentWindow) return;
+  // Receive from Unity iframe
 
-    const data = e.data;
-    if (!data || !data.type) return;
-
-    // Show in log
-    log('log-dir-out', '← Unity', data.type, data.payload ?? data);
-
-    // Update request_id in payload input to match what Unity sent
-    if (data.payload && data.payload.request_id) {
-      try {
-        const current = JSON.parse(document.getElementById('inp-payload').value);
-        current.request_id = data.payload.request_id;
-        document.getElementById('inp-payload').value = JSON.stringify(current);
-      } catch(_) {}
-    }
-
-    // Mark Unity as ready
-    status.textContent = 'Unity running ✓';
-    status.style.color = '#44cc77';
-  });
-
-  // ── Send to Unity (postMessage into iframe) ────────────────────────────
+  window.addEventListener('message', console.log)
+  
+  // Send to Unity iframe
   function sendToUnity(eventType) {
-    const evtInput = document.getElementById('inp-event');
-    const payloadInput = document.getElementById('inp-payload');
-
-    const type = eventType || evtInput.value.trim();
+    const type = eventType || document.getElementById('inp-event').value.trim();
     let payload;
-    try { payload = JSON.parse(payloadInput.value); }
+    try { payload = JSON.parse(document.getElementById('inp-payload').value); }
     catch(e) { alert('Invalid payload JSON:\n' + e.message); return; }
 
-    const msg = { type, payload };
-    frame.contentWindow.postMessage(msg, '*');
+    frame.contentWindow.postMessage({ type, payload }, '*');
     log('log-dir-in', '→ host', type, payload);
   }
 
@@ -269,7 +235,6 @@
     document.getElementById('inp-event').value = 'honeytoon:payment:approved';
     sendToUnity('honeytoon:payment:approved');
   });
-
   document.getElementById('btn-declined').addEventListener('click', () => {
     document.getElementById('inp-event').value = 'honeytoon:payment:declined';
     sendToUnity('honeytoon:payment:declined');
